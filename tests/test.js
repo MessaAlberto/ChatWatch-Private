@@ -56,7 +56,7 @@ async function runBackgroundTests() {
   };
   chrome.tabs.onUpdated = { addListener(handler) { listeners.updated = handler; } };
   chrome.tabs.onRemoved = { addListener(handler) { listeners.removed = handler; } };
-  const sandbox = { chrome, URL, Date, Set, Map, Number, console };
+  const sandbox = { chrome, URL, Date, Set, Map, Number, console, setTimeout, clearTimeout };
   vm.runInNewContext(fs.readFileSync(path.join(root, "background.js"), "utf8"), sandbox);
   function call(message, sender = {}) {
     return new Promise((resolve) => { listeners.message(message, sender, resolve); });
@@ -100,7 +100,39 @@ async function runBackgroundTests() {
   testResult = await call({ type: "TEST_NOTIFICATION" });
   assert.equal(testResult.error, "Notification blocked");
   assert.equal(notifications.length, 2);
-  console.log("Background: selected chat, successful/denied/failed notifications, privacy OK");
+  const original = tabs[0];
+  await call({ type: "SET_MONITOR", tabId: original.id, enabled: true });
+  const duplicate = { ...original, id: 8, active: false };
+  tabs.push(duplicate);
+  tabs.splice(0, 1);
+  listeners.removed(original.id);
+  overview = await call({ type: "GET_OVERVIEW" });
+  assert.equal(overview.tabs.some((tab) => tab.id === original.id), false);
+  assert.equal(overview.tabs.find((tab) => tab.id === duplicate.id).enabled, true);
+  tabs.pop();
+  listeners.removed(duplicate.id);
+  overview = await call({ type: "GET_OVERVIEW" });
+  assert.equal(overview.tabs.some((tab) => tab.key === "chat:AAA"), false);
+  assert.equal(local.values["watch:chat:AAA"], true);
+  tabs.push({ ...original, id: 10 });
+  overview = await call({ type: "GET_OVERVIEW" });
+  assert.equal(overview.tabs.find((tab) => tab.id === 10).enabled, true);
+
+  const sendMessage = chrome.tabs.sendMessage;
+  chrome.tabs.sendMessage = async (id, message) => {
+    if (id === 10 && message.type === "GET_STATUS") {
+      tabs.pop();
+      throw new Error("Tab closed during status request");
+    }
+    return sendMessage(id, message);
+  };
+  overview = await call({ type: "GET_OVERVIEW" });
+  assert.equal(overview.tabs.some((tab) => tab.id === 10), false);
+  chrome.tabs.sendMessage = (id, message) => message.type === "GET_STATUS" ? new Promise(() => {}) : sendMessage(id, message);
+  overview = await call({ type: "GET_OVERVIEW" });
+  assert.equal(overview.tabs.length, 1);
+  assert.equal(overview.tabs[0].phase, "unavailable");
+  console.log("Background: selected chat, notifications, privacy, tab lifecycle and status timeout OK");
 }
 
 async function runContentTests() {

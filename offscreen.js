@@ -13,8 +13,8 @@ async function playChime() {
 
     const start = context.currentTime + 0.025;
     const notes = [
-      { frequency: 659.25, delay: 0, duration: 0.19, volume: 0.075 },
-      { frequency: 880, delay: 0.14, duration: 0.28, volume: 0.065 }
+      { frequency: 659.25, delay: 0, duration: 0.35, volume: 0.90 },
+      { frequency: 880, delay: 0.20, duration: 0.40, volume: 0.90 }
     ];
 
     for (const note of notes) {
@@ -22,7 +22,7 @@ async function playChime() {
       const gain = context.createGain();
       const from = start + note.delay;
       const end = from + note.duration;
-      oscillator.type = "sine";
+      oscillator.type = "triangle";
       oscillator.frequency.setValueAtTime(note.frequency, from);
       gain.gain.setValueAtTime(0.0001, from);
       gain.gain.exponentialRampToValueAtTime(note.volume, from + 0.02);
@@ -32,7 +32,7 @@ async function playChime() {
       oscillator.start(from);
       oscillator.stop(end + 0.01);
     }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 750));
     return { ok: true };
   } finally {
     await context.close();
