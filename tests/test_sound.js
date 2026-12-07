@@ -7,7 +7,7 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
-assert.equal(manifest.version, "1.2.0");
+assert.equal(manifest.version, "1.3.0");
 assert(manifest.permissions.includes("offscreen"));
 
 async function testBackgroundAudio() {
@@ -62,7 +62,7 @@ async function testBackgroundAudio() {
     },
     windows: { async update() {} }
   };
-  vm.runInNewContext(fs.readFileSync(path.join(root, "background.js"), "utf8"), { chrome, URL, Date, Set, Map, Number, console });
+  vm.runInNewContext(fs.readFileSync(path.join(root, "background.js"), "utf8"), { chrome, URL, Date, Set, Map, Number, console, setTimeout, clearTimeout });
   const send = (message, sender = {}) => new Promise((resolve) => handler(message, sender, resolve));
   assert.equal(handler({ type: "PLAY_CHIME", target: "offscreen" }, {}, () => {}), false);
   await send({ type: "SET_MONITOR", tabId: tab.id, enabled: true });

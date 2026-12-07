@@ -90,6 +90,20 @@ async function notifyTabsToSync() {
   await Promise.all(tabs.map((tab) => chrome.tabs.sendMessage(tab.id, { type: "SYNC_CONFIG" }).catch(() => {})));
 }
 
+async function getTabStatus(tabId) {
+  let timeout;
+  try {
+    return await Promise.race([
+      chrome.tabs.sendMessage(tabId, { type: "GET_STATUS" }),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("Status timeout")), 1500);
+      })
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function overview() {
   const tabs = await chrome.tabs.query({ url: CHAT_PATTERNS });
   const settings = await chrome.storage.local.get({ showTitles: false, soundEnabled: true });
@@ -99,7 +113,7 @@ async function overview() {
     let signal = "Nessun segnale";
     let detector = null;
     try {
-      const answer = await chrome.tabs.sendMessage(tab.id, { type: "GET_STATUS" });
+      const answer = await getTabStatus(tab.id);
       if (answer?.key === config.key && config.enabled) {
         phase = answer.phase || "idle";
         signal = answer.signal || "Nessun segnale";
@@ -123,7 +137,8 @@ async function overview() {
       detector
     };
   }));
-  return { tabs: result.filter((tab) => tab.key), showTitles: settings.showTitles === true, soundEnabled: settings.soundEnabled !== false };
+  const openTabs = new Map((await chrome.tabs.query({ url: CHAT_PATTERNS })).map((tab) => [tab.id, chatKey(tab.url, tab.id)]));
+  return { tabs: result.filter((tab) => tab.key && openTabs.get(tab.id) === tab.key), showTitles: settings.showTitles === true, soundEnabled: settings.soundEnabled !== false };
 }
 
 async function createCompletionNotification(tabId, sourceUrl) {

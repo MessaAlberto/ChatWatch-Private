@@ -10,6 +10,8 @@ let filter = "all";
 let busy = new Set();
 let latest = { tabs: [], showTitles: false, soundEnabled: true };
 let refreshing = false;
+let refreshAgain = false;
+let tabRevision = 0;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -21,6 +23,21 @@ function el(tag, className, text) {
 function formatTitle(title, tabId) {
   const cleaned = (title || "").replace(/\s*[-–|]\s*ChatGPT\s*$/, "").trim();
   return cleaned && cleaned !== "ChatGPT" ? cleaned : `ChatGPT · Scheda ${tabId}`;
+}
+
+function visibleChats(tabs) {
+  const chats = new Map();
+  const priority = { running: 3, ready: 2, idle: 1, unavailable: 0 };
+  for (const tab of [...tabs].sort((a, b) => a.id - b.id)) {
+    const existing = chats.get(tab.key);
+    if (!existing) {
+      chats.set(tab.key, { ...tab });
+    } else if (tab.enabled && (!existing.enabled || (priority[tab.phase] ?? 0) > (priority[existing.phase] ?? 0))) {
+      chats.set(tab.key, { ...existing, enabled: true, phase: tab.phase, signal: tab.signal, detector: tab.detector });
+    }
+  }
+  return [...chats.values()].sort((a, b) =>
+    formatTitle(a.title, a.id).localeCompare(formatTitle(b.title, b.id), undefined, { sensitivity: "base", numeric: true }) || a.id - b.id);
 }
 
 function status(tab) {
@@ -38,7 +55,7 @@ function svgIcon() {
 }
 
 function updateView() {
-  const all = latest.tabs || [];
+  const all = visibleChats(latest.tabs || []);
   const enabled = all.filter((tab) => tab.enabled);
   document.getElementById("count-monitored").textContent = enabled.length;
   document.getElementById("count-running").textContent = enabled.filter((tab) => tab.phase === "running").length;
@@ -49,7 +66,6 @@ function updateView() {
   soundTestButton.disabled = !latest.soundEnabled;
 
   const selected = all.filter((tab) => filter === "all" || tab.enabled);
-  selected.sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(b.active) - Number(a.active) || a.id - b.id);
   const fragment = document.createDocumentFragment();
   if (!selected.length) {
     const empty = el("div", "empty");
@@ -83,12 +99,17 @@ function updateView() {
 }
 
 async function refresh() {
-  if (refreshing) return;
+  if (refreshing) {
+    refreshAgain = true;
+    return;
+  }
   refreshing = true;
+  const revision = tabRevision;
   try {
     const response = await chrome.runtime.sendMessage({ type: "GET_OVERVIEW" });
     if (response?.error) throw new Error(response.error);
     if (!response?.tabs) throw new Error("Unable to retrieve ChatGPT tabs.");
+    if (revision !== tabRevision) return;
     latest = response;
     errorBox.hidden = true;
     updateView();
@@ -97,6 +118,10 @@ async function refresh() {
     errorBox.hidden = false;
   } finally {
     refreshing = false;
+    if (refreshAgain) {
+      refreshAgain = false;
+      void refresh();
+    }
   }
 }
 
@@ -104,7 +129,7 @@ tabList.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-id]");
   if (!button) return;
   const id = Number(button.dataset.id);
-  const tab = latest.tabs.find((item) => item.id === id);
+  const tab = visibleChats(latest.tabs).find((item) => item.id === id);
   if (!tab || busy.has(id)) return;
   busy.add(id);
   updateView();
@@ -240,6 +265,26 @@ document.getElementById("test-notification").addEventListener("click", async (ev
     button.disabled = false;
   }
 });
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  tabRevision++;
+  latest.tabs = latest.tabs.filter((tab) => tab.id !== tabId);
+  updateView();
+  void refresh();
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url) {
+    tabRevision++;
+    latest.tabs = latest.tabs.filter((tab) => tab.id !== tabId);
+    updateView();
+    void refresh();
+  } else if (changeInfo.title) {
+    void refresh();
+  }
+});
+
+chrome.tabs.onCreated.addListener(() => { void refresh(); });
 
 document.getElementById("refresh").addEventListener("click", refresh);
 refresh();

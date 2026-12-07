@@ -2,6 +2,13 @@
 
 All notable changes to ChatWatch Private are documented here.
 
+## [1.3.0] - 2026-12-07
+
+### Fixed
+- Keep the popup sorted alphabetically, independent of monitoring, focus or response status.
+- Remove closed chats promptly, ignore stale refresh results and bound unresponsive tab status requests.
+- Show a single entry per open conversation, preserving its monitoring preference when reopened.
+
 ## [1.2.0] - 2026-11-07
 
 ### Added

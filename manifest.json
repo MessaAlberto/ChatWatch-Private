@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatWatch Private",
   "short_name": "ChatWatch",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Private ChatGPT response completion notifications for selected conversations on Windows, macOS, and Linux.",
   "minimum_chrome_version": "116",
   "permissions": [

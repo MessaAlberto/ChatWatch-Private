@@ -61,6 +61,8 @@ You **do not** need a Chrome Web Store developer account or a paid publishing re
 5. Click the desktop notification to return to the relevant tab, provided it is still open.
 6. If needed, open **Diagnostica rilevamento** while a reply is being generated to inspect the detection signals.
 
+**Open chat list:** the popup lists only open conversations in alphabetical order, regardless of monitoring or focus. Duplicate tabs for the same conversation share one entry until the last tab closes. Closing a tab hides it without erasing the conversation's monitoring preference.
+
 **Conversation identity:** for existing chats with a `/c/…` URL, the enabled state is saved locally by conversation ID, including across reopened tabs. A new chat without a saved ID is tracked temporarily within its tab; once ChatGPT assigns an ID, the setting is transferred to that conversation. Opening a different existing chat does not automatically enable it.
 
 **Sound:** the extension plays a short local chime by default. Turn off *Suono al completamento* for silent notifications. *Ascolta il suono di prova* checks audio independently of notification permissions. Audio plays through the current Chrome/system output device.
